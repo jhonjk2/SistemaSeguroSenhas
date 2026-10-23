@@ -1,0 +1,39 @@
+##  Resolução de Problemas e Erros Encontrados (Troubleshooting)
+
+Durante a execução da Sprint #2, foram identificados e resolvidos os seguintes percalços técnicos:
+
+---
+
+### 1. Incompatibilidade de Versões dos Pacotes NuGet (.NET 8 vs EF Core 10)
+- **Sintoma / Erro:** `NU1202: O pacote Microsoft.EntityFrameworkCore.Sqlite 10.0.13 não é compatível com net8.0`.
+- **Causa:** O NuGet Package Manager tentou instalar por padrão a versão mais recente da biblioteca (`10.x.x`), incompatível com o Target Framework do projeto (`.NET 8.0`).
+- **Solução:** Alterou-se manualmente a versão dos pacotes `Microsoft.EntityFrameworkCore`, `Microsoft.EntityFrameworkCore.Sqlite` e `Microsoft.EntityFrameworkCore.Tools` para a versão alinhada `8.0.x` (compatível com .NET 8).
+
+---
+
+### 2. Ausência da Biblioteca de Design no Projeto Web (Startup Project)
+- **Sintoma / Erro:** `Your startup project 'SistemaSeguroSenhas.Web' doesn't reference Microsoft.EntityFrameworkCore.Design`.
+- **Causa:** O comando `Add-Migration` necessita das ferramentas de tempo de design no projeto de arranque (`Web`) para compilar os metadados da aplicação.
+- **Solução:** Instalação do pacote `Microsoft.EntityFrameworkCore.Design` (versão `8.0.x`) no projeto `SistemaSeguroSenhas.Web`.
+
+---
+
+### 3. Localização do DbContext Não Encontrada pelas CLI Tools
+- **Sintoma / Erro:** `No DbContext was found in assembly 'SistemaSeguroSenhas.Core' / 'Infrastructure'`.
+- **Causa:** O comando executava no contexto do assembly errado ou sem a indicação explícita da localização da classe `AppDbContext`.
+- **Solução:** 
+  1. Garantia de que a referência entre `Web` -> `Infrastructure` -> `Core` estava devidamente configurada.
+  2. Execução do comando com os parâmetros explícitos de projeto e contexto:
+     `Add-Migration InitialCreate -Project SistemaSeguroSenhas.Infrastructure -StartupProject SistemaSeguroSenhas.Web`
+
+---
+
+### 4. Falha na Instanciação do DbContext em Tempo de Design
+- **Sintoma / Erro:** `Unable to create a 'DbContext' of type 'AppDbContext'... Unable to resolve service for type 'DbContextOptions'`.
+- **Causa:** O EF Core não conseguia instanciar a classe `AppDbContext` em tempo de compilação/design via CLI sem receber os parâmetros de configuração injetados.
+- **Solução:** Criação da fábrica de contexto `AppDbContextFactory.cs` no projeto `Infrastructure` implementando `IDesignTimeDbContextFactory<AppDbContext>`, definindo explicitamente a string de conexão do SQLite para comandos de Migration.
+
+---
+
+### Resultado Final
+Com a resolução destes pontos, a migration `InitialCreate` foi executada com sucesso e a base de dados `SistemaSeguroSenhas.db` foi gerada e atualizada (`Update-Database`) sem conflitos.
