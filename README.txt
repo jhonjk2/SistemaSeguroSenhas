@@ -62,7 +62,7 @@ Para manter o nível de segurança do sistema, todas as contribuições de código de
 Acompanhamento do progresso de desenvolvimento:
 
 [X] Sprint 1 (Concluída): Configuração da arquitetura, criação dos projetos, pastas e entidades principais (Secret.cs e ShareToken.cs).
-[ ] Sprint 2 (Próxima): Criação dos Enums, DTOs, Interfaces no Core e implementação do motor de criptografia AES-GCM na Infrastructure.
+[X] Sprint 2 (Próxima): Criação dos Enums, DTOs, Interfaces no Core e implementação do motor de criptografia AES-GCM na Infrastructure.
 [ ] Sprint 3: Configuração do Entity Framework Core e persistência no banco de dados.
 [ ] Sprint 4: Implementação do serviço de e-mail (envio de OTP) e gerador de QR Code.
 [ ] Sprint 5: Criação dos Controllers da Web API e telas de validação.
