@@ -29,6 +29,9 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseDefaultFiles(); // Faz o index.html abrir automaticamente na raiz "/"
+app.UseStaticFiles();  // Permite servir ficheiros da pasta wwwroot
+
 app.UseHttpsRedirection();
 app.UseAuthorization();
 app.MapControllers();

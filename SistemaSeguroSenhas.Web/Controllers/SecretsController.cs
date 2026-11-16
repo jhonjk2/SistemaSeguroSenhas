@@ -58,7 +58,8 @@ public class SecretsController : ControllerBase
         _context.ShareTokens.Add(shareToken);
         await _context.SaveChangesAsync();
 
-        string shareUrl = $"{Request.Scheme}://{Request.Host}/api/secrets/{shareToken.Id}/reveal";
+        
+        string shareUrl = $"{Request.Scheme}://{Request.Host}/acesso.html?token={shareToken.Id}";
         byte[] qrBytes = _qrCodeService.GenerateQrCodePng(shareUrl);
 
         return Ok(new

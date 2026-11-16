@@ -1,0 +1,46 @@
+﻿<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Seguro de Senhas | Partilha Efêmera</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <main class="container">
+        <h1>🔐 Cofre Efêmero</h1>
+        <p class="subtitle">Encriptação AES-256-GCM com autodestruição imediata após a leitura.</p>
+
+        <form id="secretForm">
+            <label for="password">Senha ou Segredo a Partilhar</label>
+            <textarea id="password" rows="3" placeholder="Ex: S3nh@SuperSegura!2026" required></textarea>
+
+            <label for="email">E-mail do Destinatário Autorizado</label>
+            <input type="email" id="email" placeholder="destinatario@empresa.com" required>
+
+            <label for="expiration">Validade do Link</label>
+            <select id="expiration">
+                <option value="1">1 Hora</option>
+                <option value="6">6 Horas</option>
+                <option value="24" selected>24 Horas</option>
+                <option value="72">3 Dias</option>
+            </select>
+
+            <div id="errorMsg" class="error"></div>
+            <button type="submit" id="btnSubmit">Gerar Link Seguro e QR Code</button>
+        </form>
+
+        <section id="resultBox" class="result-box">
+            <span class="success-label">✅ Segredo encriptado com sucesso!</span>
+            <img id="qrImage" class="qr-img" alt="QR Code de Acesso">
+            <p class="muted-small">Envie o link ou o QR Code abaixo ao destinatário:</p>
+            <div class="link-group">
+                <input type="text" id="shareUrlInput" readonly>
+                <button type="button" id="btnCopy" class="btn-copy">Copiar</button>
+            </div>
+        </section>
+    </main>
+
+    <script src="/js/create.js"></script>
+</body>
+</html>
