@@ -10,3 +10,4 @@ public interface ICryptographyService
 }
 
 public record EncryptedPayloadDto(string CipherText, string Nonce, string Tag);
+

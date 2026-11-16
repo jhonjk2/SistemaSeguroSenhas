@@ -1,36 +1,36 @@
+using Microsoft.EntityFrameworkCore;
+using SistemaSeguroSenhas.Core.Interfaces;
+using SistemaSeguroSenhas.Infrastructure.Cryptography;
+using SistemaSeguroSenhas.Infrastructure.Persistence;
+using SistemaSeguroSenhas.Infrastructure.Services;
 
-namespace SistemaSeguroSenhas.Web
+var builder = WebApplication.CreateBuilder(args);
+
+// Base de Dados SQLite
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")
+        ?? "Data Source=SistemaSeguroSenhas.db"));
+
+// Injeção de Dependência (Core -> Infrastructure)
+builder.Services.AddScoped<ICryptographyService, AesEncryptionService>();
+builder.Services.AddScoped<IHashService, HashService>();
+builder.Services.AddScoped<IQrCodeService, QrCodeService>();
+builder.Services.AddScoped<IEmailService, ConsoleEmailService>();
+
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
 {
-    public class Program
-    {
-        public static void Main(string[] args)
-        {
-            var builder = WebApplication.CreateBuilder(args);
-
-            // Add services to the container.
-
-            builder.Services.AddControllers();
-            // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
-            builder.Services.AddEndpointsApiExplorer();
-            builder.Services.AddSwaggerGen();
-
-            var app = builder.Build();
-
-            // Configure the HTTP request pipeline.
-            if (app.Environment.IsDevelopment())
-            {
-                app.UseSwagger();
-                app.UseSwaggerUI();
-            }
-
-            app.UseHttpsRedirection();
-
-            app.UseAuthorization();
-
-
-            app.MapControllers();
-
-            app.Run();
-        }
-    }
+    app.UseSwagger();
+    app.UseSwaggerUI();
 }
+
+app.UseHttpsRedirection();
+app.UseAuthorization();
+app.MapControllers();
+
+app.Run();
