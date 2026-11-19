@@ -1,40 +1,113 @@
-﻿<!DOCTYPE html>
-<html lang="pt-PT">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Aceder ao Segredo | KryptoZero</title>
-    <link rel="stylesheet" href="/css/styles.css">
-</head>
-<body>
-    <main class="container">
-        <h1> Verificação de Segurança</h1>
-        <p class="subtitle">Esta mensagem só pode ser lida uma única vez antes de ser destruída.</p>
+﻿async function parseSafeJson(response) {
+    const text = await response.text();
+    try {
+        return text ? JSON.parse(text) : {};
+    } catch {
+        return { message: text || `Erro no servidor (${response.status})` };
+    }
+}
 
-        <div id="errorMsg" class="error"></div>
+document.addEventListener("DOMContentLoaded", () => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const token = urlParams.get("token");
 
-        <section id="step1" class="step active">
-            <label for="recipientEmail">Confirme o seu E-mail</label>
-            <input type="email" id="recipientEmail" placeholder="Introduza o e-mail autorizado">
-            <button type="button" id="btnRequestOtp" class="btn-secondary">Enviar Código de Verificação (OTP)</button>
-        </section>
+    const errorMsg = document.getElementById("errorMsg");
+    const step1 = document.getElementById("step1");
+    const step2 = document.getElementById("step2");
+    const step3 = document.getElementById("step3");
 
-        <section id="step2" class="step">
-            <p class="info-text">✉️ Enviámos um código de 6 dígitos para o seu e-mail.</p>
-            <label for="otpCode">Código OTP (6 dígitos)</label>
-            <input type="text" id="otpCode" class="otp-input" maxlength="6" placeholder="000000">
-            <button type="button" id="btnReveal" class="btn-secondary">Desencriptar e Revelar Senha</button>
-        </section>
+    const recipientEmailInput = document.getElementById("recipientEmail");
+    const btnRequestOtp = document.getElementById("btnRequestOtp");
+    const otpCodeInput = document.getElementById("otpCode");
+    const btnReveal = document.getElementById("btnReveal");
+    const revealedPassword = document.getElementById("revealedPassword");
 
-        <section id="step3" class="step">
-            <label>Senha Desencriptada:</label>
-            <div id="revealedPassword" class="secret-display"></div>
-            <div class="warning-banner">
-                 <strong>Autodestruição concluída:</strong> Esta senha foi apagada permanentemente do servidor. Guarde-a antes de fechar esta página.
-            </div>
-        </section>
-    </main>
+    function showError(msg) {
+        errorMsg.textContent = msg;
+        errorMsg.style.display = "block";
+    }
 
-    <script src="/js/access.js"></script>
-</body>
-</html>
+    function clearError() {
+        errorMsg.textContent = "";
+        errorMsg.style.display = "none";
+    }
+
+    if (!token) {
+        showError("Link inválido ou token em falta.");
+        btnRequestOtp.disabled = true;
+        return;
+    }
+
+    // Passo 1: Pedir o envio do código OTP (espera RecipientEmail no DTO)
+    btnRequestOtp.addEventListener("click", async () => {
+        clearError();
+        const recipientEmail = recipientEmailInput.value.trim();
+
+        if (!recipientEmail) {
+            showError("Por favor, introduza o seu e-mail.");
+            return;
+        }
+
+        btnRequestOtp.disabled = true;
+        btnRequestOtp.textContent = "A enviar código...";
+
+        try {
+            const response = await fetch(`/api/secrets/${encodeURIComponent(token)}/request-otp`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ recipientEmail })
+            });
+
+            const data = await parseSafeJson(response);
+
+            if (!response.ok) {
+                throw new Error(data.message || data.Message || data.title || "Erro ao solicitar o código OTP.");
+            }
+
+            step1.classList.remove("active");
+            step2.classList.add("active");
+        } catch (err) {
+            showError(err.message);
+        } finally {
+            btnRequestOtp.disabled = false;
+            btnRequestOtp.textContent = "Enviar Código de Verificação (OTP)";
+        }
+    });
+
+    // Passo 2: Validar OTP e revelar a senha desencriptada (espera OtpCode no DTO)
+    btnReveal.addEventListener("click", async () => {
+        clearError();
+        const otpCode = otpCodeInput.value.trim();
+
+        if (!otpCode || otpCode.length !== 6) {
+            showError("Introduza o código OTP de 6 dígitos.");
+            return;
+        }
+
+        btnReveal.disabled = true;
+        btnReveal.textContent = "A desencriptar...";
+
+        try {
+            const response = await fetch(`/api/secrets/${encodeURIComponent(token)}/reveal`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ otpCode })
+            });
+
+            const data = await parseSafeJson(response);
+
+            if (!response.ok) {
+                throw new Error(data.message || data.Message || data.title || "Código OTP inválido ou expirado.");
+            }
+
+            revealedPassword.textContent = data.password || data.Password || "";
+            step2.classList.remove("active");
+            step3.classList.add("active");
+        } catch (err) {
+            showError(err.message);
+        } finally {
+            btnReveal.disabled = false;
+            btnReveal.textContent = "Desencriptar e Revelar Senha";
+        }
+    });
+});
