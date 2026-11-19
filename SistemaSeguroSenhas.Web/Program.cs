@@ -6,10 +6,21 @@ using SistemaSeguroSenhas.Infrastructure.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Base de Dados SQLite
+// Base de Dados (PostgreSQL no Render/Neon ou SQLite local)
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? "Data Source=SistemaSeguroSenhas.db";
+
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")
-        ?? "Data Source=SistemaSeguroSenhas.db"));
+{
+    if (connectionString.Contains("Host=", StringComparison.OrdinalIgnoreCase))
+    {
+        options.UseNpgsql(connectionString);
+    }
+    else
+    {
+        options.UseSqlite(connectionString);
+    }
+});
 
 // Injeção de Dependência (Core -> Infrastructure)
 builder.Services.AddScoped<ICryptographyService, AesEncryptionService>();
@@ -24,11 +35,18 @@ builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
-// Cria o banco SQLite e aplica as migrations automaticamente ao iniciar
+// Cria/atualiza as tabelas automaticamente ao iniciar (PostgreSQL ou SQLite)
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.Migrate();
+    if (db.Database.IsNpgsql())
+    {
+        db.Database.EnsureCreated();
+    }
+    else
+    {
+        db.Database.Migrate();
+    }
 }
 
 if (app.Environment.IsDevelopment())
