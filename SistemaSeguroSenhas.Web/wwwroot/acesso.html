@@ -1,113 +1,147 @@
-﻿async function parseSafeJson(response) {
-    const text = await response.text();
-    try {
-        return text ? JSON.parse(text) : {};
-    } catch {
-        return { message: text || `Erro no servidor (${response.status})` };
-    }
-}
-
-document.addEventListener("DOMContentLoaded", () => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const token = urlParams.get("token");
-
-    const errorMsg = document.getElementById("errorMsg");
-    const step1 = document.getElementById("step1");
-    const step2 = document.getElementById("step2");
-    const step3 = document.getElementById("step3");
-
-    const recipientEmailInput = document.getElementById("recipientEmail");
-    const btnRequestOtp = document.getElementById("btnRequestOtp");
-    const otpCodeInput = document.getElementById("otpCode");
-    const btnReveal = document.getElementById("btnReveal");
-    const revealedPassword = document.getElementById("revealedPassword");
-
-    function showError(msg) {
-        errorMsg.textContent = msg;
-        errorMsg.style.display = "block";
-    }
-
-    function clearError() {
-        errorMsg.textContent = "";
-        errorMsg.style.display = "none";
-    }
-
-    if (!token) {
-        showError("Link inválido ou token em falta.");
-        btnRequestOtp.disabled = true;
-        return;
-    }
-
-    // Passo 1: Pedir o envio do código OTP (espera RecipientEmail no DTO)
-    btnRequestOtp.addEventListener("click", async () => {
-        clearError();
-        const recipientEmail = recipientEmailInput.value.trim();
-
-        if (!recipientEmail) {
-            showError("Por favor, introduza o seu e-mail.");
-            return;
+﻿<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KryptoZero - Acesso Seguro ao Segredo</title>
+    <link rel="stylesheet" href="/css/site.css">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 1rem;
         }
 
-        btnRequestOtp.disabled = true;
-        btnRequestOtp.textContent = "A enviar código...";
+        .card {
+            background-color: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 2rem;
+            width: 100%;
+            max-width: 440px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+        }
 
-        try {
-            const response = await fetch(`/api/secrets/${encodeURIComponent(token)}/request-otp`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ recipientEmail })
-            });
+        h1 {
+            margin-top: 0;
+            font-size: 1.5rem;
+            color: #38bdf8;
+            text-align: center;
+        }
 
-            const data = await parseSafeJson(response);
+        .step {
+            display: none;
+        }
 
-            if (!response.ok) {
-                throw new Error(data.message || data.Message || data.title || "Erro ao solicitar o código OTP.");
+            .step.active {
+                display: block;
             }
 
-            step1.classList.remove("active");
-            step2.classList.add("active");
-        } catch (err) {
-            showError(err.message);
-        } finally {
-            btnRequestOtp.disabled = false;
-            btnRequestOtp.textContent = "Enviar Código de Verificação (OTP)";
-        }
-    });
-
-    // Passo 2: Validar OTP e revelar a senha desencriptada (espera OtpCode no DTO)
-    btnReveal.addEventListener("click", async () => {
-        clearError();
-        const otpCode = otpCodeInput.value.trim();
-
-        if (!otpCode || otpCode.length !== 6) {
-            showError("Introduza o código OTP de 6 dígitos.");
-            return;
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: #cbd5e1;
+            font-size: 0.9rem;
         }
 
-        btnReveal.disabled = true;
-        btnReveal.textContent = "A desencriptar...";
+        input {
+            width: 100%;
+            padding: 0.75rem;
+            margin-bottom: 1rem;
+            border-radius: 8px;
+            border: 1px solid #475569;
+            background-color: #0f172a;
+            color: #fff;
+            font-size: 1rem;
+            box-sizing: border-box;
+        }
 
-        try {
-            const response = await fetch(`/api/secrets/${encodeURIComponent(token)}/reveal`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ otpCode })
-            });
+        button {
+            width: 100%;
+            padding: 0.85rem;
+            border: none;
+            border-radius: 8px;
+            background-color: #0284c7;
+            color: white;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
 
-            const data = await parseSafeJson(response);
-
-            if (!response.ok) {
-                throw new Error(data.message || data.Message || data.title || "Código OTP inválido ou expirado.");
+            button:hover {
+                background-color: #0369a1;
             }
 
-            revealedPassword.textContent = data.password || data.Password || "";
-            step2.classList.remove("active");
-            step3.classList.add("active");
-        } catch (err) {
-            showError(err.message);
-        } finally {
-            btnReveal.disabled = false;
-            btnReveal.textContent = "Desencriptar e Revelar Senha";
+            button:disabled {
+                background-color: #475569;
+                cursor: not-allowed;
+            }
+
+        .error {
+            display: none;
+            background-color: rgba(239, 68, 68, 0.15);
+            border: 1px solid #ef4444;
+            color: #fca5a5;
+            padding: 0.75rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            font-size: 0.9rem;
         }
-    });
-});
+
+        .secret-box {
+            background-color: #0f172a;
+            border: 1px dashed #38bdf8;
+            padding: 1rem;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 1.2rem;
+            color: #38bdf8;
+            word-break: break-all;
+            text-align: center;
+            margin: 1rem 0;
+        }
+
+        .warning {
+            font-size: 0.85rem;
+            color: #fbbf24;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>🔐 KryptoZero</h1>
+        <div id="errorMsg" class="error"></div>
+
+        <!-- Passo 1: Confirmar E-mail -->
+        <div id="step1" class="step active">
+            <label for="recipientEmail">Confirme o seu e-mail autorizado:</label>
+            <input type="email" id="recipientEmail" placeholder="exemplo@email.com" required>
+            <button id="btnRequestOtp" type="button">Enviar Código de Verificação (OTP)</button>
+        </div>
+
+        <!-- Passo 2: Inserir Código OTP -->
+        <div id="step2" class="step">
+            <label for="otpCode">Introduza o código de 6 dígitos enviado para o seu e-mail:</label>
+            <input type="text" id="otpCode" maxlength="6" placeholder="000000" inputmode="numeric" required>
+            <button id="btnReveal" type="button">Desencriptar e Revelar Senha</button>
+        </div>
+
+        <!-- Passo 3: Senha Revelada -->
+        <div id="step3" class="step">
+            <p style="text-align: center; color: #cbd5e1;">Senha desencriptada com sucesso:</p>
+            <div id="revealedPassword" class="secret-box"></div>
+            <p class="warning">⚠️ Este segredo foi destruído permanentemente do servidor e este link não voltará a funcionar.</p>
+        </div>
+    </div>
+
+    <script src="/js/access.js?v=3"></script>
+</body>
+</html>
