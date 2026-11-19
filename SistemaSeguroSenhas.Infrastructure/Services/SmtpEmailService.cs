@@ -22,10 +22,9 @@ public class SmtpEmailService : IEmailService
     public async Task SendOtpEmailAsync(string recipientEmail, string otpCode)
     {
         var apiKey = _configuration["EmailSettings:Password"]
-            ?? throw new InvalidOperationException("API Key do Resend não configurada.");
+            ?? throw new InvalidOperationException("API Key do Brevo não configurada.");
         var senderName = _configuration["EmailSettings:SenderName"] ?? "KryptoZero";
-        // Enquanto não tiveres um domínio próprio verificado no Resend, usa onboarding@resend.dev
-        var senderEmail = _configuration["EmailSettings:SenderEmail"] ?? "onboarding@resend.dev";
+        var senderEmail = _configuration["EmailSettings:SenderEmail"] ?? "jhonbrito.moraes@gmail.com";
 
         var htmlBody = $@"
             <div style='font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px; background-color: #0f172a; color: #f8fafc; border-radius: 12px;'>
@@ -40,14 +39,16 @@ public class SmtpEmailService : IEmailService
 
         var payload = new
         {
-            from = $"{senderName} <{senderEmail}>",
-            to = new[] { recipientEmail },
+            sender = new { name = senderName, email = senderEmail },
+            to = new[] { new { email = recipientEmail } },
             subject = "🔐 O seu código de verificação (OTP) - KryptoZero",
-            html = htmlBody
+            htmlContent = htmlBody
         };
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.resend.com/emails");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+        request.RequestUri = new Uri("https://api.brevo.com/v3/smtp/email");
+        request.Headers.Add("api-key", apiKey);
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
 
         try
@@ -57,11 +58,11 @@ public class SmtpEmailService : IEmailService
 
             if (!response.IsSuccessStatusCode)
             {
-                _logger.LogError("Erro da API Resend ({StatusCode}): {Body}", response.StatusCode, responseBody);
+                _logger.LogError("Erro da API Brevo ({StatusCode}): {Body}", response.StatusCode, responseBody);
                 throw new InvalidOperationException($"Falha ao enviar e-mail: {responseBody}");
             }
 
-            _logger.LogInformation("E-mail OTP enviado com sucesso via Resend para {Email}", recipientEmail);
+            _logger.LogInformation("E-mail OTP enviado com sucesso via Brevo para {Email}", recipientEmail);
         }
         catch (Exception ex)
         {
