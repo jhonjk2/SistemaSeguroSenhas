@@ -65,5 +65,5 @@ Acompanhamento do progresso de desenvolvimento:
 [X] Sprint 2 (Próxima): Criação dos Enums, DTOs, Interfaces no Core e implementação do motor de criptografia AES-GCM na Infrastructure.
 [X] Sprint 3: Configuração do Entity Framework Core e persistência no banco de dados.
 [X] Sprint 4: Implementação do serviço de e-mail (envio de OTP) e gerador de QR Code.
-[ ] Sprint 5: Criação dos Controllers da Web API e telas de validação.
-[ ] Sprint 6: Testes de segurança, validação do fluxo completo e documentação final.
+[X] Sprint 5: Criação dos Controllers da Web API e telas de validação.
+[X] Sprint 6: Testes de segurança, validação do fluxo completo e documentação final.
