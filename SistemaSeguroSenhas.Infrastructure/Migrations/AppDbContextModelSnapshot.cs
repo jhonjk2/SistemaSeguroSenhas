@@ -34,6 +34,9 @@ namespace SistemaSeguroSenhas.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PasswordSalt")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Tag")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -51,6 +54,9 @@ namespace SistemaSeguroSenhas.Infrastructure.Migrations
 
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsUsed")
                         .HasColumnType("INTEGER");

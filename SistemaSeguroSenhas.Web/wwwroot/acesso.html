@@ -1,147 +1,50 @@
 ﻿<!DOCTYPE html>
-<html lang="pt">
+<html lang="pt-PT">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>KryptoZero - Acesso Seguro ao Segredo</title>
-    <link rel="stylesheet" href="/css/site.css">
-    <style>
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #0f172a;
-            color: #f8fafc;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            margin: 0;
-            padding: 1rem;
-        }
-
-        .card {
-            background-color: #1e293b;
-            border: 1px solid #334155;
-            border-radius: 12px;
-            padding: 2rem;
-            width: 100%;
-            max-width: 440px;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
-        }
-
-        h1 {
-            margin-top: 0;
-            font-size: 1.5rem;
-            color: #38bdf8;
-            text-align: center;
-        }
-
-        .step {
-            display: none;
-        }
-
-            .step.active {
-                display: block;
-            }
-
-        label {
-            display: block;
-            margin-bottom: 0.5rem;
-            color: #cbd5e1;
-            font-size: 0.9rem;
-        }
-
-        input {
-            width: 100%;
-            padding: 0.75rem;
-            margin-bottom: 1rem;
-            border-radius: 8px;
-            border: 1px solid #475569;
-            background-color: #0f172a;
-            color: #fff;
-            font-size: 1rem;
-            box-sizing: border-box;
-        }
-
-        button {
-            width: 100%;
-            padding: 0.85rem;
-            border: none;
-            border-radius: 8px;
-            background-color: #0284c7;
-            color: white;
-            font-size: 1rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background-color 0.2s;
-        }
-
-            button:hover {
-                background-color: #0369a1;
-            }
-
-            button:disabled {
-                background-color: #475569;
-                cursor: not-allowed;
-            }
-
-        .error {
-            display: none;
-            background-color: rgba(239, 68, 68, 0.15);
-            border: 1px solid #ef4444;
-            color: #fca5a5;
-            padding: 0.75rem;
-            border-radius: 8px;
-            margin-bottom: 1rem;
-            font-size: 0.9rem;
-        }
-
-        .secret-box {
-            background-color: #0f172a;
-            border: 1px dashed #38bdf8;
-            padding: 1rem;
-            border-radius: 8px;
-            font-family: monospace;
-            font-size: 1.2rem;
-            color: #38bdf8;
-            word-break: break-all;
-            text-align: center;
-            margin: 1rem 0;
-        }
-
-        .warning {
-            font-size: 0.85rem;
-            color: #fbbf24;
-            text-align: center;
-        }
-    </style>
+    <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
-    <div class="card">
+    <main class="container">
         <h1>🔐 KryptoZero</h1>
+        <p class="subtitle">Verificação multifator com autodestruição após 2 tentativas falhadas.</p>
+
         <div id="errorMsg" class="error"></div>
 
         <!-- Passo 1: Confirmar E-mail -->
         <div id="step1" class="step active">
             <label for="recipientEmail">Confirme o seu e-mail autorizado:</label>
             <input type="email" id="recipientEmail" placeholder="exemplo@email.com" required>
-            <button id="btnRequestOtp" type="button">Enviar Código de Verificação (OTP)</button>
+            <button id="btnRequestOtp" type="button" class="btn-secondary">Enviar Código de Verificação (OTP)</button>
         </div>
 
-        <!-- Passo 2: Inserir Código OTP -->
+        <!-- Passo 2: Inserir Código OTP + Palavra-Passe Combinada (se exigida) -->
         <div id="step2" class="step">
-            <label for="otpCode">Introduza o código de 6 dígitos enviado para o seu e-mail:</label>
-            <input type="text" id="otpCode" maxlength="6" placeholder="000000" inputmode="numeric" required>
+            <p class="info-text">Introduza o código de 6 dígitos enviado para o seu e-mail.</p>
+
+            <label for="otpCode">Código OTP (6 dígitos):</label>
+            <input type="text" id="otpCode" class="otp-input" maxlength="6" placeholder="000000" inputmode="numeric" required>
+
+            <div id="accessPasswordGroup" style="display: none;">
+                <label for="accessPassword">Palavra-Passe Combinada com o Remetente:</label>
+                <input type="password" id="accessPassword" maxlength="128" placeholder="Introduza a palavra-passe extra">
+            </div>
+
             <button id="btnReveal" type="button">Desencriptar e Revelar Senha</button>
         </div>
 
         <!-- Passo 3: Senha Revelada -->
         <div id="step3" class="step">
-            <p style="text-align: center; color: #cbd5e1;">Senha desencriptada com sucesso:</p>
-            <div id="revealedPassword" class="secret-box"></div>
-            <p class="warning">⚠️ Este segredo foi destruído permanentemente do servidor e este link não voltará a funcionar.</p>
+            <p class="muted-small" style="text-align: center;">Senha desencriptada com sucesso:</p>
+            <div id="revealedPassword" class="secret-display"></div>
+            <div class="warning-banner">
+                ⚠️ Este segredo foi destruído permanentemente do servidor e este link não voltará a funcionar.
+            </div>
         </div>
-    </div>
+    </main>
 
-    <script src="/js/access.js?v=3"></script>
+    <script src="/js/access.js?v=4"></script>
 </body>
 </html>

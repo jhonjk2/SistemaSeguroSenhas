@@ -186,10 +186,14 @@ button {
 }
 
 .error {
-    color: #f87171;
-    font-size: 0.85rem;
-    margin-bottom: 12px;
     display: none;
+    background-color: rgba(239, 68, 68, 0.15);
+    border: 1px solid var(--danger);
+    color: #fca5a5;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    margin-bottom: 14px;
 }
 
 .info-text {

@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sistema Seguro de Senhas </title>
+    <title>KryptoZero - Sistema Seguro de Senhas</title>
     <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
     <main class="container">
-        <h1> KryptoZero</h1>
+        <h1>🛡️ KryptoZero</h1>
         <p class="subtitle">Encriptação AES-256-GCM com autodestruição imediata após a leitura.</p>
 
         <form id="secretForm">
@@ -17,6 +17,9 @@
 
             <label for="email">E-mail do Destinatário Autorizado</label>
             <input type="email" id="email" placeholder="destinatario@empresa.com" required>
+
+            <label for="accessPassword">Palavra-Passe de Acesso Combinada (Opcional — 2.ª Camada)</label>
+            <input type="password" id="accessPassword" maxlength="128" placeholder="Ex: Projeto2026# (combine fora do e-mail)">
 
             <label for="expiration">Validade do Link</label>
             <select id="expiration">
@@ -41,6 +44,6 @@
         </section>
     </main>
 
-    <script src="/js/create.js"></script>
+    <script src="/js/create.js?v=2"></script>
 </body>
 </html>
