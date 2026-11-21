@@ -16,6 +16,16 @@ function showError(msg) {
     errorMsg.style.display = 'block';
 }
 
+async function parseResponseSafe(res) {
+    const text = await res.text();
+    if (!text) return {};
+    try {
+        return JSON.parse(text);
+    } catch {
+        return { message: `Erro inesperado do servidor (HTTP ${res.status}).` };
+    }
+}
+
 btnRequestOtp.addEventListener('click', async () => {
     const email = document.getElementById('recipientEmail').value.trim();
     errorMsg.style.display = 'none';
@@ -31,8 +41,8 @@ btnRequestOtp.addEventListener('click', async () => {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ recipientEmail: email })
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Erro ao solicitar código.');
+        const data = await parseResponseSafe(res);
+        if (!res.ok) throw new Error(data.message || `Erro ao solicitar código (HTTP ${res.status}).`);
 
         requiresAccessPassword = Boolean(data.requiresAccessPassword);
         const accessPasswordGroup = document.getElementById('accessPasswordGroup');
@@ -76,10 +86,10 @@ btnReveal.addEventListener('click', async () => {
                 accessPassword: accessPassword || null
             })
         });
-        const data = await res.json();
+        const data = await parseResponseSafe(res);
 
         if (!res.ok) {
-            const msg = data.message || 'Código inválido ou link expirado.';
+            const msg = data.message || `Código inválido ou link expirado (HTTP ${res.status}).`;
             if (msg.includes('destruído')) {
                 isDestroyed = true;
             }
