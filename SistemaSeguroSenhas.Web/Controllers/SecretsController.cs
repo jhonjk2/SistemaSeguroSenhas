@@ -196,7 +196,7 @@ public class SecretsController : ControllerBase
 
     private async Task<IActionResult> HandleFailedAttemptAsync(ShareToken token, string reason)
     {
-        bool destroyed = token.RegisterFailedAttempt(maxAttempts: 2);
+        bool destroyed = token.RegisterFailedAttempt(2);
 
         if (destroyed)
         {
