@@ -1,4 +1,5 @@
 ﻿using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SistemaSeguroSenhas.Core.Entities;
@@ -39,27 +40,41 @@ public class SecretsController : ControllerBase
     }
 
     /// <summary>
-    /// 1. Encripta a senha, cria o token de compartilhamento e gera o QR Code.
+    /// 1. Encripta a senha (com 2ª camada opcional), cria o token e gera o QR Code.
     /// </summary>
     [HttpPost]
     public async Task<IActionResult> CreateSecret([FromBody] CreateSecretRequest request)
     {
-        // Encripta com AES-256-GCM e instancia via construtor da entidade Secret
-        var encrypted = _cryptoService.Encrypt(request.PlainTextPassword, _masterKey);
-        var secret = new Secret(encrypted.CipherText, encrypted.Nonce, encrypted.Tag);
+        string payloadToEncrypt = request.PlainTextPassword;
+        string? passwordSaltBase64 = null;
 
-        // Gera hash com salt do e-mail (formato "salt:hash")
+        // 2ª Camada de Encriptação (Zero-Knowledge) se o remetente definiu palavra-passe combinada
+        if (!string.IsNullOrWhiteSpace(request.AccessPassword))
+        {
+            byte[] saltBytes = RandomNumberGenerator.GetBytes(16);
+            passwordSaltBase64 = Convert.ToBase64String(saltBytes);
+            byte[] userDerivedKey = DeriveKeyFromPassword(request.AccessPassword.Trim(), saltBytes);
+
+            var innerEncrypted = _cryptoService.Encrypt(request.PlainTextPassword, userDerivedKey);
+            payloadToEncrypt = $"{innerEncrypted.CipherText}:{innerEncrypted.Nonce}:{innerEncrypted.Tag}";
+        }
+
+        // 1ª Camada de Encriptação (MasterKey do Servidor)
+        var encrypted = _cryptoService.Encrypt(payloadToEncrypt, _masterKey);
+        var secret = new Secret(encrypted.CipherText, encrypted.Nonce, encrypted.Tag, passwordSaltBase64);
+
         string emailCombinedHash = CreateSaltedHash(request.RecipientEmail.Trim().ToLower());
-
-        // Instancia ShareToken via construtor da entidade
         var shareToken = new ShareToken(secret.Id, emailCombinedHash, request.ExpirationHours);
 
         _context.Secrets.Add(secret);
         _context.ShareTokens.Add(shareToken);
         await _context.SaveChangesAsync();
 
-        
-        string shareUrl = $"{Request.Scheme}://{Request.Host}/acesso.html?token={shareToken.Id}";
+        // Garante HTTPS em produção (Render) e mantém o scheme local em localhost
+        string scheme = Request.Host.Host.Contains("localhost", StringComparison.OrdinalIgnoreCase)
+            ? Request.Scheme
+            : "https";
+        string shareUrl = $"{scheme}://{Request.Host}/acesso.html?token={shareToken.Id}";
         byte[] qrBytes = _qrCodeService.GenerateQrCodePng(shareUrl);
 
         return Ok(new
@@ -77,10 +92,12 @@ public class SecretsController : ControllerBase
     [HttpPost("{tokenId:guid}/request-otp")]
     public async Task<IActionResult> RequestOtp(Guid tokenId, [FromBody] RequestOtpRequest request)
     {
-        var token = await _context.ShareTokens.FirstOrDefaultAsync(t => t.Id == tokenId);
+        var token = await _context.ShareTokens
+            .Include(t => t.Secret)
+            .FirstOrDefaultAsync(t => t.Id == tokenId);
 
-        if (token == null)
-            return NotFound(new { Message = "Link inválido ou inexistente." });
+        if (token == null || token.Secret == null)
+            return NotFound(new { Message = "Link inválido, inexistente ou já destruído." });
 
         if (token.IsUsed)
             return BadRequest(new { Message = "Este link já foi utilizado." });
@@ -88,11 +105,9 @@ public class SecretsController : ControllerBase
         if (DateTime.UtcNow > token.ExpiresAt)
             return BadRequest(new { Message = "Este link expirou." });
 
-        // Valida se o e-mail informado corresponde ao destinatário autorizado
         if (!VerifySaltedHash(request.RecipientEmail.Trim().ToLower(), token.RecipientEmailHash))
             return Unauthorized(new { Message = "E-mail não autorizado para este link." });
 
-        // Gera OTP de 6 dígitos e regista na entidade usando SetOtp()
         string otpCode = RandomNumberGenerator.GetInt32(100000, 999999).ToString();
         string otpCombinedHash = CreateSaltedHash(otpCode);
 
@@ -101,11 +116,15 @@ public class SecretsController : ControllerBase
 
         await _emailService.SendOtpEmailAsync(request.RecipientEmail, otpCode);
 
-        return Ok(new { Message = "Código OTP enviado para o e-mail informado (válido por 10 minutos)." });
+        return Ok(new
+        {
+            Message = "Código OTP enviado para o e-mail informado (válido por 10 minutos).",
+            RequiresAccessPassword = !string.IsNullOrEmpty(token.Secret.PasswordSalt)
+        });
     }
 
     /// <summary>
-    /// 3. Valida o código OTP, revela a senha uma única vez e destrói o segredo do banco.
+    /// 3. Valida OTP (+ palavra-passe combinada se existir), destrói após 2 falhas e revela 1 única vez.
     /// </summary>
     [HttpPost("{tokenId:guid}/reveal")]
     public async Task<IActionResult> RevealSecret(Guid tokenId, [FromBody] AccessSecretRequest request)
@@ -114,8 +133,8 @@ public class SecretsController : ControllerBase
             .Include(t => t.Secret)
             .FirstOrDefaultAsync(t => t.Id == tokenId);
 
-        if (token == null)
-            return NotFound(new { Message = "Link inválido ou inexistente." });
+        if (token == null || token.Secret == null)
+            return NotFound(new { Message = "Link inválido, inexistente ou já destruído." });
 
         if (token.IsUsed)
             return BadRequest(new { Message = "Este link já foi utilizado e destruído." });
@@ -129,16 +148,42 @@ public class SecretsController : ControllerBase
         if (DateTime.UtcNow > token.OtpExpiresAt)
             return BadRequest(new { Message = "O código OTP expirou. Solicite um novo código." });
 
-        if (!VerifySaltedHash(request.OtpCode, token.OtpHash))
-            return Unauthorized(new { Message = "Código OTP inválido." });
+        // Valida o código OTP (máximo 2 tentativas antes da autodestruição)
+        if (!VerifySaltedHash(request.OtpCode.Trim(), token.OtpHash))
+        {
+            return await HandleFailedAttemptAsync(token, "Código OTP inválido.");
+        }
 
-        // Marca o token como usado via método de domínio e desencripta
+        // Desencripta a 1ª camada (MasterKey)
+        var outerPayload = new EncryptedPayloadDto(token.Secret.CipherText, token.Secret.Nonce, token.Secret.Tag);
+        string decryptedPassword = _cryptoService.Decrypt(outerPayload, _masterKey);
+
+        // Se houver 2ª camada (PasswordSalt preenchido), desencripta com a palavra-passe combinada
+        if (!string.IsNullOrEmpty(token.Secret.PasswordSalt))
+        {
+            if (string.IsNullOrWhiteSpace(request.AccessPassword))
+                return BadRequest(new { Message = "Este segredo exige a palavra-passe combinada com o remetente." });
+
+            try
+            {
+                var parts = decryptedPassword.Split(':');
+                if (parts.Length != 3)
+                    throw new CryptographicException("Formato de payload interno inválido.");
+
+                byte[] saltBytes = Convert.FromBase64String(token.Secret.PasswordSalt);
+                byte[] userDerivedKey = DeriveKeyFromPassword(request.AccessPassword.Trim(), saltBytes);
+
+                var innerPayload = new EncryptedPayloadDto(parts[0], parts[1], parts[2]);
+                decryptedPassword = _cryptoService.Decrypt(innerPayload, userDerivedKey);
+            }
+            catch
+            {
+                return await HandleFailedAttemptAsync(token, "Palavra-passe combinada incorreta.");
+            }
+        }
+
+        // Sucesso: marca como usado e apaga o registo criptografado imediatamente (Zero-Retention)
         token.MarkAsUsed();
-
-        var payload = new EncryptedPayloadDto(token.Secret.CipherText, token.Secret.Nonce, token.Secret.Tag);
-        string decryptedPassword = _cryptoService.Decrypt(payload, _masterKey);
-
-        // Zero-Retention: remove o registo criptografado da base de dados
         _context.Secrets.Remove(token.Secret);
         await _context.SaveChangesAsync();
 
@@ -149,7 +194,37 @@ public class SecretsController : ControllerBase
         });
     }
 
-    // Métodos auxiliares para empacotar e verificar "salt:hash"
+    private async Task<IActionResult> HandleFailedAttemptAsync(ShareToken token, string reason)
+    {
+        bool destroyed = token.RegisterFailedAttempt(maxAttempts: 2);
+
+        if (destroyed)
+        {
+            _context.Secrets.Remove(token.Secret);
+            await _context.SaveChangesAsync();
+            return Unauthorized(new
+            {
+                Message = $"{reason} Limite de 2 tentativas excedido: o segredo foi destruído permanentemente."
+            });
+        }
+
+        await _context.SaveChangesAsync();
+        return Unauthorized(new
+        {
+            Message = $"{reason} Atenção: resta apenas 1 tentativa antes da autodestruição do segredo."
+        });
+    }
+
+    private static byte[] DeriveKeyFromPassword(string password, byte[] salt)
+    {
+        return Rfc2898DeriveBytes.Pbkdf2(
+            Encoding.UTF8.GetBytes(password),
+            salt,
+            iterations: 600_000,
+            HashAlgorithmName.SHA256,
+            outputLength: 32);
+    }
+
     private string CreateSaltedHash(string input)
     {
         string salt = _hashService.GenerateSalt();

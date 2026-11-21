@@ -22,7 +22,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     }
 });
 
-// Injeção de Dependência (Core -> Infrastructure)
+// Injeï¿½ï¿½o de Dependï¿½ncia (Core -> Infrastructure)
 builder.Services.AddScoped<ICryptographyService, AesEncryptionService>();
 builder.Services.AddScoped<IHashService, HashService>();
 builder.Services.AddScoped<IQrCodeService, QrCodeService>();
